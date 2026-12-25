@@ -1,0 +1,15 @@
+data/
+venv/
+.venv/
+__pycache__/
+*.pyc
+backup-ui-*/
+*.bak
+*.bak-*
+*.db
+*.db-shm
+*.db-wal
+secret.key
+setup_code
+*.log
+.env

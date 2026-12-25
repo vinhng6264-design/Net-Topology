@@ -1,0 +1,15 @@
+[Unit]
+Description=Net Topo - quan ly topology mang
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/net-topo
+ExecStart=%h/net-topo/venv/bin/python -m uvicorn server:app --host __HOST__ --port __PORT__ --no-access-log --log-level warning
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+MemoryMax=2G
+
+[Install]
+WantedBy=default.target

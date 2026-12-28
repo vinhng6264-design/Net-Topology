@@ -2,15 +2,36 @@
 
 Web dựng topology vật lý và layer 3 từ `show running-config` và `show lldp neighbors`, lưu phiên bản và lịch sử thay đổi.
 
-## Cài đặt
+## Chạy bằng Docker (nên dùng)
 
-Cần Linux có systemd, Python 3.10 trở lên (kèm `venv`) và git. Mã nguồn phải đặt ở `~/net-topo`, không cần sudo.
+Cần Docker có kèm lệnh `docker compose`.
+
+    git clone <địa chỉ kho này> net-topo && cd net-topo
+    docker compose up -d --build
+    docker compose exec net-topo cat /data/setup_code      # mã thiết lập lần đầu
+
+Mở `http://IP_MAY_CHU:5070`, nhập mã thiết lập để tạo tài khoản quản trị. Đổi cổng: `NETTOPO_PORT=8080 docker compose up -d`.
+
+Máy không có Internet: nạp image đóng sẵn bằng `docker load -i net-topo-v1.1-image.tar.gz`, rồi `docker compose up -d` (không thêm `--build`).
+
+Kho này chỉ có mã nguồn. Mọi dữ liệu (thiết bị, topology, lịch sử, tài khoản) nằm ở thư mục `data` cạnh `docker-compose.yml`:
+
+- Bắt đầu mới: để trống, vào web rồi upload log ở tab Cập nhật.
+- Có gói dữ liệu bàn giao: giải nén `net-topo-data.zip` vào đây **trước** lần chạy đầu tiên, để có file `data/app.db`.
+
+Backup: `docker compose stop && sudo cp -a data ../net-topo-backup-$(date +%F) && docker compose start`. Nâng cấp: `git pull && docker compose up -d --build`, dữ liệu giữ nguyên.
+
+Các lệnh trong phần Vận hành bên dưới dành cho cách cài trực tiếp.
+
+## Cài trực tiếp, không dùng Docker
+
+Cần Linux có systemd, Python 3.12 (kèm `venv`) và git. Mã nguồn phải đặt ở `~/net-topo`, không cần sudo.
 
     git clone <địa chỉ kho này> ~/net-topo
     cd ~/net-topo && bash install.sh IP_MAY_CHU 5070
     cat ~/net-topo/data/setup_code      # mã thiết lập lần đầu
 
-Mở `http://IP_MAY_CHU:5070`, nhập mã thiết lập để tạo tài khoản quản trị. Muốn dịch vụ chạy cả khi không ai đăng nhập máy chủ: `loginctl enable-linger`.
+Muốn dịch vụ chạy cả khi không ai đăng nhập máy chủ: `loginctl enable-linger`.
 
 ## Vận hành
 

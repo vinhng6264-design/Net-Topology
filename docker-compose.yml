@@ -1,0 +1,15 @@
+services:
+  net-topo:
+    image: net-topo:1.1
+    build: .
+    container_name: net-topo
+    restart: unless-stopped
+    ports:
+      - "${NETTOPO_PORT:-5070}:5070"
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - ./data:/data
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g

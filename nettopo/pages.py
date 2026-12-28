@@ -70,7 +70,6 @@ class Builder:
         L = [n for f in b.leaf for t in A.families[f]['pairs'] for n in t]
         some = any(b.log(n) for n in L)
         b.shown = {f: P for f in b.leaf if (P := [t for t in A.families[f]['pairs'] if not some or any(b.log(n) for n in t)])}
-        b.nhide = len(L) - sum(len(t) for P in b.shown.values() for t in P)
 
     log = lambda b, n: b.A.nodes[n]['log']
     role = lambda b, n: b.A.nodes[n]['role']
@@ -94,8 +93,7 @@ class Builder:
         A = b.A
         if not A.spines:
             return b.generic()
-        nf = sum(len(A.adj[s]) for s in A.spines) - sum(len(A.mgmt(s)) for s in A.spines)
-        p = Page('01 VL Tổng quan', b.ptitle('TOPOLOGY VẬT LÝ TỔNG QUAN'), f'{len(A.spines)} Spine, {len(A.fabric)} thiết bị Leaf/Service/BGW, {nf} link fabric. Mỗi link ghi cổng ở hai đầu: đầu trên là cổng Spine, đầu dưới là cổng leaf. ' + (f'Không vẽ {b.nhide} Leaf chưa có log. ' if b.nhide else '') + b.stamp, 'overview')
+        p = Page('01 VL Tổng quan', b.ptitle('TOPOLOGY VẬT LÝ TỔNG QUAN'), b.stamp, 'overview')
         PG, x0, IW, IB = 6, 60, 270, 240
         rows = list(b.shown.items())
         BW, BG, BH = 258, 150, 104
@@ -129,7 +127,7 @@ class Builder:
         for n, S in enumerate(A.spines):
             sx[S] = x0 + TW * ((n + 1) / (NS + 1) if NS != 2 else (.335, .665)[n])
             m = A.mgmt(S)
-            sb[S] = p.box(sx[S] - SW / 2, YS, SW, 96, f"<b style='font-size:18px'>{b.s(S)}</b><br>{S}<br>" + (f"mgmt0 {b.mg(S)}" + (f" ↔ {b.s(m[0]['nbr'])} {m[0]['nport']}" if m else '') if b.log(S) else '<i>chưa có log</i>'), SPC[n % 4], T['spine'], 12, 'strokeWidth=2.5;spacingLeft=96;align=left;', node=S)
+            sb[S] = p.box(sx[S] - SW / 2, YS, SW, 96, f"<b style='font-size:18px'>{b.s(S)}</b><br>{S}<br>" + (f"mgmt0 {b.mg(S)}" + (f" ↔ {b.s(m[0]['nbr'])} {m[0]['nport']}" if m else '') if b.log(S) else ''), SPC[n % 4], T['spine'], 12, 'strokeWidth=2.5;spacingLeft=96;align=left;', node=S)
             p.icon(sb[S], 10, 8, 80, 'spine')
         # leaf
         tot = sum(len(t) for _, r in rows for t in r)
@@ -137,7 +135,7 @@ class Builder:
         x, nn = x0 + (TW - used) / 2, 0
         for f, prs in rows:
             gx, cc = x, b.fcol[f]
-            p.v(gx - 10, YL - 14, len(prs) * PIT + 12, LH + 114, '', f'rounded=1;arcSize=6;absoluteArcSize=1;fillColor={T[cc]};strokeColor={C[cc]};html=1;')
+            p.v(gx - 10, YL - 14, len(prs) * PIT + 12, LH + 92, '', f'rounded=1;arcSize=6;absoluteArcSize=1;fillColor={T[cc]};strokeColor={C[cc]};html=1;')
             for t in prs:
                 ids = []
                 for q, k in enumerate(t):
@@ -158,13 +156,9 @@ class Builder:
                 v = A.info(t)
                 if v:
                     p.e(ids[0], ids[1], 1, .25, 0, .25, w=2.4, **(b.peer(v) if v['sure'] else dict(col='#C9CFD4', dash=True)))
-                    p.text(x - 4, YL + LH + 3, 2 * LWD + PG + 8, 34, (f"vPC {v['dom']}<br>" + ('Fabric Peering' if v['virt'] else rng([z[0] for z in v['links']]) if v['links'] else '')) if v['sure'] else 'cặp suy đoán', round(min(10, 8 * z), 1), C['peer'] if v['sure'] else '#7A848C', 'center')
+                    p.text(x - 4, YL + LH + 3, 2 * LWD + PG + 8, 34, (f"vPC {v['dom']}<br>" + ('Fabric Peering' if v['virt'] else rng([z[0] for z in v['links']]) if v['links'] else '')) if v['sure'] else '', round(min(10, 8 * z), 1), C['peer'] if v['sure'] else '#7A848C', 'center')
                 x += PIT
-            nl = sum(not b.log(k) for t in A.families[f]['pairs'] for k in t)
-            al = sum(len(t) for t in A.families[f]['pairs'])
-            hid = al - sum(len(t) for t in prs)
-            p.text(gx - 10, YL + LH + 42, len(prs) * PIT + 12, 24, f'<b>{f}: {al} thiết bị</b>', 18, C[cc], 'center')
-            p.text(gx - 10, YL + LH + 67, len(prs) * PIT + 12, 26, f'{al - nl} có log' + (f', {nl} chưa có log ' + ('(viền đứt)' if not hid else '(không vẽ)' if hid == nl else f'(không vẽ {hid})') if nl else ''), 12, '#4A5560', 'center')
+            p.text(gx - 10, YL + LH + 42, len(prs) * PIT + 12, 24, f'<b>{f}: {sum(len(t) for t in prs)} thiết bị</b>', 18, C[cc], 'center')
             x += 50
         # border
         gap = (TW - sum(wb)) / max(len(b.bord), 1)
@@ -181,7 +175,7 @@ class Builder:
             for q, k in enumerate(t):
                 lk = b.log(k)
                 m = A.mgmt(k)
-                sub = f"mgmt0 {b.mg(k)}" + (f"<br>↔ {b.s(m[0]['nbr'])} {m[0]['nport']}" if m else '') if lk else '<i>chưa có log</i>'
+                sub = f"mgmt0 {b.mg(k)}" + (f"<br>↔ {b.s(m[0]['nbr'])} {m[0]['nport']}" if m else '') if lk else ''
                 i = p.box(cx - bw / 2 + 20 + q * (BW + BG), YB, BW, BH, f"<b style='font-size:14px'>{b.s(k)}</b><br><span style='font-size:9px'>{k}</span><br><span style='font-size:9.5px'>{sub}</span>", C[cc] if lk else C['none'], '#FFFFFF' if lk else T['none'], 10, 'spacingLeft=62;align=left;strokeWidth=1.6;' + ('' if lk else 'dashed=1;'), node=k)
                 p.icon(i, 5, BH / 2 - 30, 58, b.role(k), not lk)
                 ids.append(i)
@@ -190,7 +184,8 @@ class Builder:
             if v:
                 for n, z in enumerate(v['links'][:3]):
                     p.h(ids[0], ids[1], YB + 24 + n * 32, w=2.6, **port(dict(down=z[2])), labs=[(z[0], -.62), (z[1], .62)], fs=9)
-                p.text(cx - BG / 2 + 20, YB + 78, BG - 40, 18, f"vPC {v['dom']}" if v['sure'] else 'chưa có log', 9.5, C['peer'] if v['sure'] else '#7A848C', 'center')
+                if v['sure']:
+                    p.text(cx - BG / 2 + 20, YB + 78, BG - 40, 18, f"vPC {v['dom']}", 9.5, C['peer'], 'center')
             gb = p.g[box]
             for n, g in enumerate(items):
                 mid = cx + (n - (len(items) - 1) / 2) * sp
@@ -243,7 +238,8 @@ class Builder:
             for (po, k, nb), zz in sorted(H.items(), key=lambda q: (natkey(q[0][0]), natkey(q[0][1]))):
                 rr = [rp(z) for z in zz]
                 nn = re.search(r'(\d+)$', nb)
-                lines.append((f'Po{po} · ' if po else '') + f"{b.s(k)} {rng([z['port'] for z in zz])} ↔ " + (f'({nn.group(1)}) ' if nn else '') + (', '.join(q for q in rr if q) or 'chưa rõ') + ''.join(f"<br><span style='color:{C['down']}'>{z['port']} {z['down']}</span>" for z in zz if z['down']))
+                far = ' '.join(q for q in (f'({nn.group(1)})' if nn else '', ', '.join(q for q in rr if q)) if q)
+                lines.append((f'Po{po} · ' if po else '') + f"{b.s(k)} {rng([z['port'] for z in zz])}" + (f' ↔ {far}' if far else '') + ''.join(f"<br><span style='color:{C['down']}'>{z['port']} {z['down']}</span>" for z in zz if z['down']))
             out.append(dict(t=lab, sub=dict(router='Router', switch='Switch', leaf='Leaf', firewall='Firewall', lb='Load balancer', ips='IPS', waf='WAF', storage='Storage', server='Server').get(r, r), role=r, nodes=ns, lines=lines, down=all(z['down'] for _, z in L)))
         return out
 
@@ -305,13 +301,13 @@ class Builder:
                 lg = b.log(k)
                 lx = x + q * (LW + GAP)
                 if mode == 'phy':
-                    t_ = f"<b>{b.s(k)}</b><br><span style='font-size:9px'>{' · '.join(z for z in b.site(k) if z)}<br>" + (f'mgmt {b.mg(k)}' if lg else '<i>chưa có log</i>') + '</span>'
+                    t_ = f"<b>{b.s(k)}</b><br><span style='font-size:9px'>{' · '.join(z for z in b.site(k) if z)}<br>" + (f'mgmt {b.mg(k)}' if lg else '') + '</span>'
                 elif lg:
                     l1 = A.D[k]['intf'].get('Lo1', {}).get('ip', [])
                     sec = l1[1:] and l1[1] or ''
                     t_ = f"<b>{b.s(k)}</b><br><span style='font-size:9px'>Lo0 {A.ip(k, 'Lo0')}" + (f"<br>VTEP {l1[0].split('/')[0]}" if l1 else '') + (f"<br>vPC VTEP {sec.split('/')[0]}" if sec else '') + '</span>'
                 else:
-                    t_ = f"<b>{b.s(k)}</b><br><span style='font-size:9px'>" + (f"Lo0 {v['ka']}<br>(theo keepalive)" if v and v.get('ka') else '<i>chưa có log</i>') + '</span>'
+                    t_ = f"<b>{b.s(k)}</b><br><span style='font-size:9px'>" + (f"Lo0 {v['ka']}<br>(theo keepalive)" if v and v.get('ka') else '') + '</span>'
                 i = p.box(lx, yl, LW, LH, t_, col if lg else C['none'], T[cc] if lg else T['none'], 12, 'verticalAlign=top;spacingTop=53;' + ('' if lg else 'dashed=1;'), node=k)
                 p.icon(i, LW / 2 - 25, 4, 50, b.role(k), not lg)
                 ids.append(i)
@@ -342,8 +338,6 @@ class Builder:
                 p.e(ids[0], ids[1], 1, .35, 0, .35, w=2.5, **b.peer(v))
                 p.text(x + LW / 2 + 38, yl - 21, LW + GAP - 76, 18, f"vPC {v['dom']}", 9, col, 'center')
                 p.text(x - 4, yl + LH + 2, 2 * LW + GAP + 8, 18, t2, 8.5, C['peer'], 'center', 'labelBackgroundColor=#FFFFFF;')
-            elif v:
-                p.text(x - 4, yl + LH + 2, 2 * LW + GAP + 8, 18, 'Cặp suy theo số hiệu', 8.5, '#7A848C', 'center', 'labelBackgroundColor=#FFFFFF;')
         return yl + LH + H1 + BH
 
     def spineleaf(b, mode):
@@ -356,9 +350,9 @@ class Builder:
             prs = (b.bord if n == 0 else []) + b.shown[f]
             nm = f'{f}' if n else ' + '.join(dict.fromkeys(A.famno(t[0])[0] for t in b.bord)) + (' + ' if b.bord else '') + f
             if mode == 'phy':
-                p = Page(f'VL Spine-Leaf {f}', f'VẬT LÝ: SPINE ↔ {nm}', 'Nhãn hai đầu link là cổng vật lý. Thanh Spine được lặp lại ở từng dải để link không cắt nhau.', 'phy')
+                p = Page(f'VL Spine-Leaf {f}', f'VẬT LÝ: SPINE ↔ {nm}', '', 'phy')
             else:
-                p = Page(f'L3 Underlay {f}', f'LAYER 3: UNDERLAY SPINE ↔ {nm}', 'Nhãn trên link là IP hai đầu. IP nghiêng có dấu * là địa chỉ còn lại của /31 vì thiết bị đó chưa có log.', 'l3')
+                p = Page(f'L3 Underlay {f}', f'LAYER 3: UNDERLAY SPINE ↔ {nm}', 'IP nghiêng có dấu *: suy ra từ đầu kia của /31.', 'l3')
             p.legend(60, 92, leg)
             y = 160
             wd = lambda g: len(g) * 292 - 26          # khớp PP, LW, GAP trong band
@@ -406,13 +400,13 @@ class Builder:
         ids = []
         for q, k in enumerate(t):
             cc, lg = b.ck(k), b.log(k)
-            i = p.box(x if q == 0 else x + LW + 2 * G + MW, y, LW, tot + 92, f"{fit(b.s(k), LW, 11.5)}<br><span style='font-size:8.5px'>{b.mg(k) if lg else 'chưa có log'}</span>", C[cc] if lg else C['none'], T[cc] if lg else T['none'], 11.5, 'verticalAlign=top;spacingTop=54;strokeWidth=1.6;' + ('' if lg else 'dashed=1;'), node=k)
+            i = p.box(x if q == 0 else x + LW + 2 * G + MW, y, LW, tot + 92, f"{fit(b.s(k), LW, 11.5)}<br><span style='font-size:8.5px'>{b.mg(k) if lg else ''}</span>", C[cc] if lg else C['none'], T[cc] if lg else T['none'], 11.5, 'verticalAlign=top;spacingTop=54;strokeWidth=1.6;' + ('' if lg else 'dashed=1;'), node=k)
             p.icon(i, LW / 2 - 25, 4, 50, b.role(k), not lg)
             ids.append(i)
         v = A.info(t)
         if v and len(ids) == 2:
             if v['virt'] or not v['links']:
-                p.h(ids[0], ids[1], y + 30, col=C['peer'], w=2.4, dash=True, labs=[(f"vPC domain {v['dom']} · Fabric Peering qua Spine" if v['virt'] else 'peer-link: chưa có log', 0)], fs=10)
+                p.h(ids[0], ids[1], y + 30, col=C['peer'], w=2.4, dash=True, labs=[(f"vPC domain {v['dom']} · Fabric Peering qua Spine" if v['virt'] else 'peer-link', 0)], fs=10)
             for j, z in enumerate(v['links'][:3]):
                 p.h(ids[0], ids[1], y + 22 + j * 26, w=2.4, **port(dict(down=z[2])), labs=[(z[0], -.9), (f"vPC domain {v['dom']} · peer-link", 0), (z[1], .9)], fs=9)
         yy, mx = y + 92, x + LW + G
@@ -421,7 +415,7 @@ class Builder:
             off = (h - len(L) * rh) / 2
             for j, z in enumerate(L):
                 yl = yy + off + j * rh + rh / 2
-                r = lab(z, rp(z)) if z['down'] else rp(z) or ('(không có LLDP)' if big else '')
+                r = lab(z, rp(z)) if z['down'] else rp(z)
                 kw = dict(w=w, fs=9 if big else 8, link=z['id'], **port(z))
                 if left:
                     p.h(ids[0], m, yl, labs=[(z['port'], -.68), (r, .42)], **kw)
@@ -479,7 +473,7 @@ class Builder:
         return port(dict(down=v['links'] and all(z[2] for z in v['links'])))
 
     def pairpage(b, t):
-        p = Page('VL ' + ' / '.join(b.s(k) for k in t), 'VẬT LÝ: ' + ' / '.join(b.s(k) for k in t), 'Nhãn sát thiết bị là cổng của thiết bị, nhãn ở giữa là cổng đầu xa (dấu * lấy từ description).', 'phy')
+        p = Page('VL ' + ' / '.join(b.s(k) for k in t), 'VẬT LÝ: ' + ' / '.join(b.s(k) for k in t), '', 'phy')
         p.legend(60, 92, b.LEG)
         b.pair(p, 60, 140, t, 150, 250, 560, 30, True)
         return p
@@ -491,7 +485,7 @@ class Builder:
             for q in range(0, len(prs), 4):
                 g = prs[q:q + 4]
                 nm = f'{b.s(g[0][0])} đến {b.s(g[-1][-1])}'
-                p = Page(f'VL Access {b.s(g[0][0])}-{b.A.famno(g[-1][-1])[1]:02d}', f'VẬT LÝ: SERVER / STORAGE ĐẤU VÀO {nm}', 'Tên server lấy từ description. Nhãn sát leaf là cổng leaf, nhãn sát server là Port ID nhận qua LLDP.', 'access')
+                p = Page(f'VL Access {b.s(g[0][0])}-{b.A.famno(g[-1][-1])[1]:02d}', f'VẬT LÝ: SERVER / STORAGE ĐẤU VÀO {nm}', '', 'access')
                 p.legend(60, 92, b.LEG)
                 x = 60
                 for t in g:
@@ -513,7 +507,7 @@ class Builder:
         H = sum(max(len(v) * rh, 34) + 6 for v in G.values())
         lg, cc = b.log(n), b.ck(n)
         cc = cc if cc in C else 'ext'
-        i0 = p.box(20, 20, 150, max(H, 130), f"{fit(b.s(n), 150, 12)}<br><span style='font-size:9px'>{b.mg(n) if lg else 'chưa có log'}</span>", C[cc] if lg else C['none'], T[cc], 12, 'verticalAlign=top;spacingTop=70;strokeWidth=1.8;', node=n)
+        i0 = p.box(20, 20, 150, max(H, 130), f"{fit(b.s(n), 150, 12)}<br><span style='font-size:9px'>{b.mg(n) if lg else ''}</span>", C[cc] if lg else C['none'], T[cc], 12, 'verticalAlign=top;spacingTop=70;strokeWidth=1.8;', node=n)
         p.icon(i0, 43, 6, 62, b.role(n), False)
         y = 20
         for (o, nb), zz in G.items():
@@ -526,7 +520,7 @@ class Builder:
             p.icon(i, 4, h / 2 - 16, 32, r)
             off = (h - len(zz) * rh) / 2
             for j, z in enumerate(zz):
-                p.h(i0, i, y + off + j * rh + rh / 2, w=1.6, **port(z), labs=[(z['port'] or '?', -.62), (lab(z, rp(z)) if z['down'] else rp(z) or '(không có LLDP)', .5)], fs=9, link=z['id'])
+                p.h(i0, i, y + off + j * rh + rh / 2, w=1.6, **port(z), labs=[(z['port'] or '?', -.62), (lab(z, rp(z)) if z['down'] else rp(z), .5)], fs=9, link=z['id'])
             y += h + 6
         return p
 
@@ -565,7 +559,7 @@ class Builder:
             for n in r:
                 lg, c = b.log(n), 'spine' if n in A.spines else b.ck(n)
                 c = c if c in C else 'ext'
-                sb = b.mg(n) or __import__('nettopo.inventory', fromlist=['x']).ipname(n) or ('chưa có log' if not lg else '')
+                sb = b.mg(n) or __import__('nettopo.inventory', fromlist=['x']).ipname(n)
                 ids[n] = p.box(x, y, ww[n], 88, f"{fit(b.s(n), ww[n] - 74, 16)}<br><span style='font-size:{min(9, (ww[n] - 82) / len(n) / .64):.1f}px'>{n if n != b.s(n) else '&nbsp;'}</span><br><span style='font-size:11px'>{sb}</span>", C[c], T[c] if lg else '#FFFFFF', 12, 'strokeWidth=2;spacingLeft=70;align=left;' + ('' if lg else 'dashed=1;'), node=n)
                 p.icon(ids[n], 8, 14, 60, b.role(n), not lg)
                 X[n] = x + ww[n] / 2
@@ -603,7 +597,7 @@ class Builder:
                 M[z['nbr']].append((z['nport'], z['port'], h, z['down']))
         if not M:
             return []
-        p = Page('VL OOB Mgmt', 'VẬT LÝ: MẠNG QUẢN TRỊ OOB', 'Theo LLDP trên cổng mgmt của các thiết bị có log.', 'mgmt')
+        p = Page('VL OOB Mgmt', 'VẬT LÝ: MẠNG QUẢN TRỊ OOB', '', 'mgmt')
         cx, cy = [60 + i * 620 for i in range(4)], [120] * 4
         for sw, L in sorted(M.items(), key=lambda z: natkey(b.s(z[0]))):
             L.sort(key=lambda z: natkey(z[0]))
@@ -644,8 +638,6 @@ class Builder:
                 l1 = [A.D[k]['intf'].get('Lo1', {}).get('ip', []) for k in L]
                 fw = [g['t'] for g in b.extgroups(t) if g['role'] in ('firewall', 'router', 'switch')]
                 tx += f"<br>Lo0 {', '.join(A.ip(k, 'Lo0').split('/')[0] for k in L)}" + (f"<br>vPC VTEP {l1[0][1].split('/')[0]}" if l1 and len(l1[0]) > 1 else '') + f'<br>{vr(L[0])} VRF<br><span style="font-size:9px">Nối: ' + ', '.join(fw[:7]) + '</span>'
-            else:
-                tx += '<br>Chưa có log'
             top.append(bx(60 + W * (n + .5) / n1 - 250, 130, 500, 150, tx, b.ck(t[0]), b.role(t[0]), not L, t[0]))
         mid = []
         for n, S in enumerate(A.spines):
@@ -655,8 +647,8 @@ class Builder:
             nets = sorted({str(ipaddress.ip_interface(A.ip(z['nbr'], z['nport'])).network.supernet(new_prefix=24)) for t in A.families[f]['pairs'] for k in t for z in A.uplinks(k) if A.ip(z['nbr'], z['nport'])}, key=natkey)
             nv = len({v for k in L for v in A.D[k]['vrf']} - {'management'})
             ns = len({i for k in L for i, e in A.D[k]['intf'].items() if e.get('any')})
-            al = sum(len(t) for t in A.families[f]['pairs'])
-            i = bx(60 + W * (n + .5) / n2 - 350, 740, 700, 130, f"<b style='font-size:14px'>{f}: {al} thiết bị</b> ({len(L)} có log)<br>Uplink /31 trong {', '.join(nets) or '?'}<br>{nv} VRF, {ns} SVI anycast gateway", b.fcol[f], 'leaf', not L)
+            al = sum(len(t) for t in b.shown.get(f, A.families[f]['pairs']))
+            i = bx(60 + W * (n + .5) / n2 - 350, 740, 700, 130, f"<b style='font-size:14px'>{f}: {al} thiết bị</b><br>Uplink /31 trong {', '.join(nets) or '?'}<br>{nv} VRF, {ns} SVI anycast gateway", b.fcol[f], 'leaf', not L)
             for m, S in enumerate(mid):
                 p.e(S, i, .2 + .6 * (n + .5) / n2, 1, .3 + .4 * (m + .5) / len(mid), 0, col=SPC[m % 4], w=1.6)
         for n, t in enumerate(top):
@@ -842,7 +834,7 @@ class Builder:
                     q['sv'].setdefault(int(i[4:]), (vl.get('vni', ''), (e.get('ip') or [''])[0], (e.get('ip6') or [''])[0], vl.get('name') or e.get('desc', '')))
         if not any(q['sv'] for q in V.values()):
             return None
-        p = Page(f'L3 VRF-VLAN {f}', f'LAYER 3: VRF, VLAN, VNI VÀ ANYCAST GATEWAY TRÊN {f}', f'Tổng hợp từ {len(L)} thiết bị có log, lấy giá trị của thiết bị đầu tiên. Khác biệt giữa các thiết bị xem trang Ghi chú.', 'l3')
+        p = Page(f'L3 VRF-VLAN {f}', f'LAYER 3: VRF, VLAN, VNI VÀ ANYCAST GATEWAY TRÊN {f}', 'Khác biệt giữa các thiết bị xem trang Ghi chú.', 'l3')
         W, cy, cc = 560, [110] * 4, b.fcol[f]
         for v, q in V.items():
             rows, run = [], []

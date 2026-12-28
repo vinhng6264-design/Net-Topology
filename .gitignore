@@ -13,3 +13,6 @@ secret.key
 setup_code
 *.log
 .env
+*.zip
+*.tar
+*.tar.gz

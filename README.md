@@ -1,82 +1,210 @@
 # Net Topo
 
-Web dựng topology vật lý và layer 3 từ `show running-config` và `show lldp neighbors`, lưu phiên bản và lịch sử thay đổi.
+Công cụ web dựng topology mạng (vật lý và Layer 3) từ log của thiết bị, tự cập nhật khi cấu hình thay đổi và lưu lại lịch sử.
 
-## Chạy bằng Docker (nên dùng)
+- **Đầu vào:** file log chứa `show running-config` và `show lldp neighbors`. Công cụ không kết nối vào thiết bị mạng.
+- **Đầu ra:** sơ đồ trên web, PDF, draw.io, bảng inventory Excel.
+- **Thiết bị hỗ trợ:** Cisco NX-OS đầy đủ; IOS, IOS-XE, IOS-XR ở mức cơ bản. Firewall, load balancer, server hiện trên sơ đồ qua LLDP và description của switch.
 
-Cần Docker có kèm lệnh `docker compose`.
+Kho này chỉ có mã nguồn, không có dữ liệu mạng. Cài xong hệ thống sẽ trống cho tới khi nạp log hoặc chép gói dữ liệu vào.
 
-    git clone <địa chỉ kho này> net-topo && cd net-topo
-    docker compose up -d --build
-    docker compose exec net-topo cat /data/setup_code      # mã thiết lập lần đầu
+## Mục lục
 
-Mở `http://IP_MAY_CHU:5070`, nhập mã thiết lập để tạo tài khoản quản trị. Đổi cổng: `NETTOPO_PORT=8080 docker compose up -d`.
+1. [Cài bằng Docker](#1-cài-bằng-docker-nên-dùng)
+2. [Cài trực tiếp](#2-cài-trực-tiếp-không-dùng-docker)
+3. [Bắt đầu sử dụng](#3-bắt-đầu-sử-dụng)
+4. [Các cách nạp log](#4-các-cách-nạp-log)
+5. [Đọc sơ đồ](#5-đọc-sơ-đồ)
+6. [Flow traffic và chọn node](#6-flow-traffic-và-chọn-node)
+7. [Bảo mật](#7-bảo-mật)
+8. [Dòng lệnh](#8-dòng-lệnh)
 
-Máy không có Internet: nạp image đóng sẵn bằng `docker load -i net-topo-v1.2-image.tar.gz`, rồi `docker compose up -d` (không thêm `--build`).
+## 1. Cài bằng Docker (nên dùng)
 
-Kho này chỉ có mã nguồn. Mọi dữ liệu (thiết bị, topology, lịch sử, tài khoản) nằm ở thư mục `data` cạnh `docker-compose.yml`:
+Cần Linux x86_64 có Docker và lệnh `docker compose`. Bước build cần Internet.
 
-- Bắt đầu mới: để trống, vào web rồi upload log ở tab Cập nhật.
-- Có gói dữ liệu bàn giao: giải nén `net-topo-data.zip` vào đây **trước** lần chạy đầu tiên, để có file `data/app.db`.
+```bash
+git clone https://github.com/vinhng6264-design/Net-Topology.git net-topo
+cd net-topo
+docker compose up -d --build
+```
 
-Backup: `docker compose stop && sudo cp -a data ../net-topo-backup-$(date +%F) && docker compose start`. Nâng cấp: `git pull && docker compose up -d --build`, dữ liệu giữ nguyên.
+Đợi vài giây rồi lấy mã thiết lập lần đầu:
 
-Các lệnh trong phần Vận hành bên dưới dành cho cách cài trực tiếp.
+```bash
+docker compose exec net-topo cat /data/setup_code
+```
 
-## Cài trực tiếp, không dùng Docker
+Mở `http://IP_MAY_CHU:5070`, nhập mã này để tạo tài khoản quản trị. Mã chỉ dùng một lần.
 
-Cần Linux có systemd, Python 3.12 (kèm `venv`) và git. Mã nguồn phải đặt ở `~/net-topo`, không cần sudo.
+Nếu `git clone` hỏi đăng nhập thì kho đang ở chế độ riêng tư: tài khoản GitHub phải được mời vào kho, và dùng personal access token thay cho mật khẩu.
 
-    git clone <địa chỉ kho này> ~/net-topo
-    cd ~/net-topo && bash install.sh IP_MAY_CHU 5070
-    cat ~/net-topo/data/setup_code      # mã thiết lập lần đầu
+### Có gói dữ liệu bàn giao
 
-Muốn dịch vụ chạy cả khi không ai đăng nhập máy chủ: `loginctl enable-linger`.
+Giải nén `net-topo-data.zip` vào thư mục `net-topo` **trước lần chạy đầu tiên**, sao cho có file `data/app.db`, rồi mới chạy `docker compose up`.
 
-## Vận hành
+### Máy không có Internet
 
-    systemctl --user status|restart net-topo
-    journalctl --user -u net-topo -n 50
-    ~/net-topo/install.sh IP CONG      # cài lại hoặc nâng cấp
+Chép `net-topo-v1.2-image.tar.gz` và `docker-compose.yml` vào cùng một thư mục, rồi chạy:
 
-Dữ liệu ở `data/`: `app.db` (tài khoản, phiên bản, lịch sử), `icons/`, `inbox/<hệ thống>/`. Backup:
+```bash
+docker load -i net-topo-v1.2-image.tar.gz
+docker compose up -d
+```
 
-    systemctl --user stop net-topo && cp -a data ~/net-topo-backup-$(date +%F) && systemctl --user start net-topo
+### Đổi cổng
 
-Quên mật khẩu quản trị: lệnh sau xóa mọi tài khoản (không đụng tới topology), khởi động lại sẽ sinh `data/setup_code` mới:
+Tạo file `.env` cạnh `docker-compose.yml` với nội dung sau, rồi chạy lại `docker compose up -d`:
 
-    venv/bin/python -c "import sqlite3;c=sqlite3.connect('data/app.db');c.execute('delete from users');c.execute('delete from sessions');c.commit()" && systemctl --user restart net-topo
+```text
+NETTOPO_PORT=8080
+```
 
-## Quy định màu link
+### Vận hành
 
-- Cổng vật lý đấu nối: xanh nước biển, nét liền, kể cả link chưa thấy LLDP (nhãn có dấu * hoặc "không có LLDP").
-- Cổng shutdown hoặc down: đỏ, gạch đứt, kèm lý do. Lấy từ `shutdown` trong running-config, `show interface status` hoặc `show interface brief`; nếu log không có hai lệnh này thì cổng vừa mất LLDP so với bản trước được coi là down ("mất LLDP").
-- vPC Fabric Peering (không có cáp): tím gạch đứt. Link logic ở trang Layer 3 không theo quy định này.
+| Việc | Lệnh |
+|---|---|
+| Xem trạng thái | `docker compose ps` |
+| Xem log dịch vụ | `docker compose logs --tail 50` |
+| Khởi động lại | `docker compose restart` |
+| Nâng cấp | `git pull && docker compose up -d --build` |
 
-Nên lấy log bằng: `show running-config`, `show lldp neighbors`, `show interface status`, `show inventory`.
+Mọi dữ liệu nằm ở thư mục `data` cạnh `docker-compose.yml` và được giữ nguyên khi nâng cấp. Nên backup trước khi nâng cấp:
 
-## Flow traffic và chọn node
+```bash
+docker compose stop
+sudo cp -a data ../net-topo-backup-$(date +%F)
+docker compose start
+```
 
-Tab Flow traffic: nhập các node/IP mà traffic đi qua (mỗi dòng một chặng, hoặc dán kết quả traceroute), hệ thống nhận ra thiết bị và vẽ flow thành chuỗi mũi tên xanh lá >>>> theo chiều traffic lên topo tổng thể, phần còn lại mờ đi. Không tính định tuyến. Hai chặng không nối trực tiếp thì tự thêm thiết bị ở giữa (thường là Spine) theo đường vật lý ngắn nhất.
+Quên mật khẩu quản trị: hai lệnh sau xóa **mọi tài khoản** (không đụng tới topology), sau đó lấy mã thiết lập mới như lần đầu:
 
-Nút Chọn node ở tab Topology: làm nổi các node được chọn, mờ phần còn lại, "Xem to" tách thành sơ đồ riêng.
+```bash
+docker compose exec -u nettopo net-topo python -c "import sqlite3;c=sqlite3.connect('/data/app.db');c.execute('delete from users');c.execute('delete from sessions');c.commit()"
+docker compose restart
+```
 
-## Cập nhật input
+## 2. Cài trực tiếp, không dùng Docker
 
-FTP/FTPS: cấu hình ở trang Nguồn log. Mỗi lượt quét: liệt kê file, chỉ tải file mới hoặc đổi kích thước/thời gian, bỏ qua file đang ghi dở, so nội dung, rồi tạo phiên bản hoặc chờ duyệt. Lỗi kết nối thử lại sau 5 phút (3 lần đầu). Mật khẩu mã hóa bằng `data/secret.key`; mất file này thì phải nhập lại mật khẩu FTP.
+Cần Linux có systemd, Python 3.12 (kèm `venv`), git và Internet lúc cài. Mã nguồn phải đặt ở `~/net-topo`. Dịch vụ chạy bằng tài khoản thường.
 
-1. Upload trên web (xem trước, duyệt, áp dụng).
-2. Chép file vào `data/inbox/<hệ thống>/`. Hệ thống đợi file chép xong (kích thước không đổi giữa hai lần quét) rồi mới đọc.
-3. `POST /api/push/<id>` với `Authorization: Bearer <token>`.
+```bash
+git clone https://github.com/vinhng6264-design/Net-Topology.git ~/net-topo
+cd ~/net-topo
+bash install.sh IP_MAY_CHU 5070
+cat data/setup_code
+```
 
-Log giống nội dung cũ chỉ ghi "không thay đổi". Có thay đổi thì tạo phiên bản. Mất nhiều link, mất hơn 40% hàng xóm LLDP của một thiết bị, hoặc mất thiết bị thì chờ duyệt.
-Log lấy trước bản đang dùng bị bỏ qua. File chỉ có một phần (chỉ LLDP hoặc chỉ config) giữ lại phần kia.
+Để dịch vụ tự chạy khi máy khởi động mà không cần ai đăng nhập: `loginctl enable-linger`.
 
-## Bảo mật
+| Việc | Lệnh |
+|---|---|
+| Xem trạng thái | `systemctl --user status net-topo` |
+| Xem log dịch vụ | `journalctl --user -u net-topo -n 50` |
+| Khởi động lại | `systemctl --user restart net-topo` |
+| Nâng cấp | `cd ~/net-topo && git pull && bash install.sh IP_MAY_CHU 5070` |
 
-Mật khẩu, khóa OSPF/BGP, SNMP community được che trước khi lưu. Log gốc trong inbox bị xóa sau khi đọc (đổi được ở Cài đặt).
-Web chạy HTTP, chỉ nên dùng trong mạng nội bộ. Muốn HTTPS thì đặt sau reverse proxy.
+Backup:
 
-## Dòng lệnh
+```bash
+cd ~/net-topo
+systemctl --user stop net-topo
+cp -a data ~/net-topo-backup-$(date +%F)
+systemctl --user start net-topo
+```
 
-    python3 -m nettopo.cli THU_MUC_LOG -o topo.drawio --icons icon.docx --config rules.json --name "DC" --compare THU_MUC_LOG_CU
+Quên mật khẩu quản trị (xóa mọi tài khoản, không đụng tới topology):
+
+```bash
+cd ~/net-topo
+venv/bin/python -c "import sqlite3;c=sqlite3.connect('data/app.db');c.execute('delete from users');c.execute('delete from sessions');c.commit()"
+systemctl --user restart net-topo
+cat data/setup_code
+```
+
+## 3. Bắt đầu sử dụng
+
+1. Đăng nhập bằng tài khoản quản trị, chọn **Thêm hệ thống mạng…** ở ô chọn hệ thống và đặt tên. Bỏ qua bước này nếu đã có gói dữ liệu.
+2. Lấy log của từng thiết bị, nên gồm: `show running-config`, `show lldp neighbors`, `show interface status`, `show inventory`.
+3. Vào tab **Cập nhật**, kéo thả các file `.txt`, `.log` hoặc `.zip`, tối đa 200 MB mỗi lần.
+4. Xem danh sách thay đổi, bấm **Áp dụng**, rồi mở tab **Topology**.
+
+Công cụ nhận vai trò thiết bị theo tên (SPINE, LEAF, FW, LB…). Nếu mạng đặt tên kiểu khác, chỉnh quy tắc ở tab **Cài đặt**.
+
+| Quyền | Được làm |
+|---|---|
+| Quản trị | Mọi việc, gồm tài khoản, cài đặt, nguồn FTP và token API |
+| Cập nhật | Nạp log, duyệt thay đổi, khôi phục phiên bản, lưu flow, sửa inventory, đổi icon |
+| Chỉ xem | Xem và xuất file |
+
+Quyền áp dụng cho mọi hệ thống mạng trong công cụ, chưa tách theo từng hệ thống.
+
+## 4. Các cách nạp log
+
+- **Upload trên web:** tab Cập nhật, xem trước rồi áp dụng.
+- **FTP/FTPS:** cấu hình ở tab Nguồn log, tự quét theo lịch. Chỉ tải file mới hoặc đã đổi, không ghi hay xóa gì trên FTP. Lỗi kết nối thì thử lại sau 5 phút (3 lần đầu).
+- **Thư mục:** chép file vào `data/inbox/<hệ thống>/`. Tên thư mục của từng hệ thống có ở tab Nguồn log; chạy Docker thì `/data` là thư mục `data` cạnh `docker-compose.yml`, và có thể cần `sudo` để chép vào. Công cụ đợi file chép xong mới đọc.
+- **API:** tạo token ở tab Cài đặt. Lệnh có sẵn đúng số hệ thống nằm ở tab Nguồn log.
+
+```bash
+curl -H "Authorization: Bearer TOKEN" -F "files=@LEAF_01.txt" -F "files=@SPINE_01.txt" http://IP_MAY_CHU:5070/api/push/1
+```
+
+Trường `result` trong kết quả API:
+
+| Giá trị | Ý nghĩa |
+|---|---|
+| `new` | Có thay đổi, đã tạo phiên bản mới |
+| `pending` | Có thay đổi, đang chờ duyệt trên web |
+| `same` | Không có thay đổi |
+| `error` | Không đọc được log nào (mã HTTP vẫn là 200) |
+
+### Công cụ xử lý log thế nào
+
+- Thiết bị không có trong lần gửi được giữ nguyên.
+- File chỉ có LLDP hoặc chỉ có cấu hình: phần còn lại giữ theo bản cũ.
+- Log lấy trước bản đang dùng bị bỏ qua, dựa theo dòng `!Time` trong running-config.
+- Thay đổi bất thường được giữ lại chờ duyệt: mất nhiều link (mặc định trên 10%), một thiết bị mất hơn 40% hàng xóm LLDP, hoặc thiết bị biến mất.
+- Mỗi thay đổi tạo một phiên bản. Tab Lịch sử cho xem lại, so sánh và khôi phục.
+
+## 5. Đọc sơ đồ
+
+| Ký hiệu | Ý nghĩa |
+|---|---|
+| Xanh nước biển, nét liền | Cổng vật lý đang đấu nối |
+| Đỏ, gạch đứt | Cổng shutdown hoặc down, kèm lý do |
+| Tím, gạch đứt | vPC Fabric Peering, không có cáp |
+| Tên cổng đầu xa có dấu `*` | Lấy từ description, chưa xác nhận bằng LLDP |
+| Không có tên cổng đầu xa | Không thấy LLDP, description cũng không ghi cổng |
+
+Trạng thái cổng lấy từ `shutdown` trong cấu hình, `show interface status` hoặc `show interface brief`. Nếu log không có hai lệnh này, cổng vừa mất LLDP so với bản trước được coi là down ("mất LLDP").
+
+Trang tổng quan và Spine-Leaf không vẽ các cặp Leaf mà cả hai thiết bị đều chưa có log. Danh sách thiết bị chưa có log nằm ở trang "Ghi chú & bất thường". Các link logic ở trang Layer 3 dùng màu riêng.
+
+## 6. Flow traffic và chọn node
+
+**Tab Flow traffic:** nhập các node hoặc IP mà traffic đi qua, mỗi dòng một chặng, hoặc dán kết quả traceroute. Công cụ vẽ đường đi thành chuỗi mũi tên, kèm bảng "Traffic chiều đi". Hai chặng không nối trực tiếp thì công cụ tự thêm thiết bị ở giữa theo đường vật lý ngắn nhất. Công cụ **không tính định tuyến**.
+
+**Nút Chọn node** ở tab Topology: làm nổi các node được chọn, "Xem to" tách chúng thành sơ đồ riêng.
+
+## 7. Bảo mật
+
+- Web chạy HTTP, chỉ nên dùng trong mạng nội bộ. Cần HTTPS thì đặt sau reverse proxy.
+- Mật khẩu, khóa OSPF/BGP và SNMP community trong log được che trước khi lưu. Phần cấu hình còn lại vẫn được lưu, nên cần bảo vệ thư mục `data` và các bản backup.
+- Không đưa thư mục `data` lên Git.
+- Mật khẩu FTP được mã hóa bằng `data/secret.key`. Mất file này thì phải nhập lại mật khẩu FTP.
+- Log gốc trong inbox bị xóa sau khi đọc, đổi được ở tab Cài đặt.
+
+## 8. Dòng lệnh
+
+Dựng sơ đồ từ một thư mục log mà không cần chạy web. Chạy trong thư mục mã nguồn, sau khi cài theo mục 2:
+
+```bash
+venv/bin/python -m nettopo.cli THU_MUC_LOG -o topo.drawio --pdf topo.pdf --name "DC"
+```
+
+Tùy chọn khác: `--icons` (bộ icon .docx hoặc .zip), `--config` (quy tắc dạng JSON), `--compare THU_MUC_LOG_CU` (so với log cũ), `--pdf-size` (A0, A1, A3, A4), `--json`.
+
+## Thành phần bên thứ ba
+
+Font Be Vietnam Pro (`static/fonts/OFL.txt`) và Liberation Sans (`nettopo/fonts/LICENSE-Liberation.txt`). Thư viện Python liệt kê trong `requirements.txt`.

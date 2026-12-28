@@ -53,7 +53,9 @@ def row(A, n, man=None, seen=None):
 
 
 def rows(A, man, seen):
-    return sorted((row(A, n, man.get(n), seen.get(n)) for n in A.nodes), key=lambda r: (not r['net'], list(ROLES).index(r['role']) if r['role'] in ROLES else 99, not r['log'], natkey(r['n'])))
+    # bỏ các leaf mà sơ đồ cũng không vẽ, trừ thiết bị đã được nhập tay thông tin
+    skip = {n for n in A.idle() if not man.get(n)}
+    return sorted((row(A, n, man.get(n), seen.get(n)) for n in A.nodes if n not in skip), key=lambda r: (not r['net'], list(ROLES).index(r['role']) if r['role'] in ROLES else 99, not r['log'], natkey(r['n'])))
 
 
 def xlsx(R, parts, title):

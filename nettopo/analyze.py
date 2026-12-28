@@ -301,6 +301,12 @@ class Topo:
         return re.sub(r'[\s._-]*\d+$', '', self.short(n)) or n
 
     # ---------- kiểm tra bất thường
+    def idle(A):
+        """các cặp leaf trong fabric mà cả hai con chưa có log: không vẽ, không liệt kê. Chưa leaf nào có log thì giữ hết"""
+        P = [t for g in A.families.values() if g['role'] == 'leaf' and any(n in A.fabric for t in g['pairs'] for n in t) for t in g['pairs']]
+        log = lambda t: any(A.nodes[n]['log'] for n in t)
+        return {n for t in P if not log(t) for n in t} if any(map(log, P)) else set()
+
     def checks(self):
         out = []
         add = lambda sev, node, t: out.append(dict(sev=sev, node=node, text=t))

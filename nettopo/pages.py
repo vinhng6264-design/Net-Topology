@@ -67,9 +67,8 @@ class Builder:
         b.bord = [t for f, g in A.families.items() if f not in b.leaf for t in g['pairs'] if any(n in A.fabric for n in t)]
         b.other = [t for f, g in A.families.items() if f not in b.leaf for t in g['pairs'] if not any(n in A.fabric for n in t)]
         # tổng quan và Spine-Leaf bỏ các cặp leaf mà cả hai con chưa có log; chưa leaf nào có log thì vẽ hết để trang không trống
-        L = [n for f in b.leaf for t in A.families[f]['pairs'] for n in t]
-        some = any(b.log(n) for n in L)
-        b.shown = {f: P for f in b.leaf if (P := [t for t in A.families[f]['pairs'] if not some or any(b.log(n) for n in t)])}
+        idle = A.idle()
+        b.shown = {f: P for f in b.leaf if (P := [t for t in A.families[f]['pairs'] if not idle.issuperset(t)])}
 
     log = lambda b, n: b.A.nodes[n]['log']
     role = lambda b, n: b.A.nodes[n]['role']

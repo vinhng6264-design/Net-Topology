@@ -1,5 +1,6 @@
 """Bộ icon: nhận .docx (bảng Icon | Loại thiết bị), .zip hoặc ảnh lẻ (tên file = vai trò)."""
 import io, re, base64, zipfile, json, unicodedata
+from pathlib import Path
 from PIL import Image, ImageDraw
 Image.MAX_IMAGE_PIXELS = 40_000_000
 ROLES = dict(spine='Spine', leaf='Leaf', lsv='Leaf Service', bgw='Border Gateway', switch='Switch', mgmt='Switch quản trị', router='Router', firewall='Firewall', lb='Load Balancer', ips='IPS', waf='WAF', server='Server', storage='Storage')
@@ -93,7 +94,23 @@ def flat(R):
 
 
 def default():
-    """icon mặc định vẽ bằng code, dùng khi chưa có bộ icon"""
+    """bộ icon mặc định trong thư mục icon/; thiếu file nào thì dùng hình vẽ bằng code"""
+    D = Path(__file__).resolve().parent / 'icon'
+    try:
+        ratio = json.loads((D / 'ratio.json').read_text())
+    except (OSError, ValueError):
+        return drawn()
+    R = {}
+    for r in ROLES:
+        try:
+            R[r] = {s: dict(b=base64.b64encode((D / f'{r}{s}.png').read_bytes()).decode(), r=ratio[r]) for s in ('', '_s')}
+        except (OSError, KeyError):
+            pass
+    return R if len(R) == len(ROLES) else {**drawn(), **R}
+
+
+def drawn():
+    """icon vẽ bằng code, dự phòng khi thiếu file"""
     col = dict(spine='#0B3C5D', leaf='#1F6FB2', lsv='#8A4B08', bgw='#6A3FA0', switch='#4A5560', mgmt='#4A5560', router='#0E8A7D', firewall='#B3261E', lb='#3E8E41', ips='#B3261E', waf='#D9730D', server='#5B6770', storage='#A65E00')
     R = {}
     for r, c in col.items():

@@ -12,7 +12,7 @@ Cần Docker có kèm lệnh `docker compose`.
 
 Mở `http://IP_MAY_CHU:5070`, nhập mã thiết lập để tạo tài khoản quản trị. Đổi cổng: `NETTOPO_PORT=8080 docker compose up -d`.
 
-Máy không có Internet: nạp image đóng sẵn bằng `docker load -i net-topo-v1.1-image.tar.gz`, rồi `docker compose up -d` (không thêm `--build`).
+Máy không có Internet: nạp image đóng sẵn bằng `docker load -i net-topo-v1.2-image.tar.gz`, rồi `docker compose up -d` (không thêm `--build`).
 
 Kho này chỉ có mã nguồn. Mọi dữ liệu (thiết bị, topology, lịch sử, tài khoản) nằm ở thư mục `data` cạnh `docker-compose.yml`:
 

@@ -7,7 +7,8 @@ HOST=${1:?Cần IP lắng nghe}; PORT=${2:-5070}
 [ "$(pwd)" = "$HOME/net-topo" ] || { echo "Đặt thư mục ở $HOME/net-topo"; exit 1; }
 if ! systemctl --user is-active -q net-topo && ss -ltnH | awk '{print $4}' | grep -q ":$PORT$"; then echo "Cổng $PORT đang có dịch vụ khác dùng"; exit 1; fi
 [ -x venv/bin/python ] || python3 -m venv venv
-venv/bin/pip install -q -r requirements.txt
+# cài từ vendor/, không cần Internet; khác Python 3.12 hoặc x86_64 thì tải từ PyPI
+venv/bin/pip install -q --no-index --find-links vendor -r requirements.txt || venv/bin/pip install -q -r requirements.txt
 mkdir -p ~/.config/systemd/user
 sed "s/__HOST__/$HOST/;s/__PORT__/$PORT/" net-topo.service > ~/.config/systemd/user/net-topo.service
 systemctl --user daemon-reload

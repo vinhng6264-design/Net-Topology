@@ -77,6 +77,7 @@ function login(setup) {
 }
 
 /* ---------- khung */
+async function addProj() { const n = await ask('Thêm hệ thống mạng', 'Mỗi hệ thống có log, icon và lịch sử riêng.', [['1', 'Thêm']], 'Ví dụ: DC Hòa Lạc'); if (!n) return; const q = await api('/api/projects', { json: { name: n } }); S.projs = await api('/api/projects'); location.hash = `p=${q.id}&t=update`; }
 const TABS = [['topo', 'Topology'], ['flow', 'Flow traffic'], ['inv', 'Inventory'], ['update', 'Cập nhật'], ['src', 'Nguồn log'], ['hist', 'Lịch sử'], ['check', 'Kiểm tra'], ['set', 'Cài đặt']];
 function go(o) { const h = new URLSearchParams(location.hash.slice(1)); for (const k in o) o[k] ? h.set(k, o[k]) : h.delete(k); location.hash = h; }
 window.onhashchange = () => S.me && route();
@@ -87,12 +88,12 @@ function shell(t) {
   if (!$('.shell') || S.key !== key) {
     S.key = key; S.meta = null; document.body.classList.toggle('min', isMin());
     $('#app').innerHTML = `<div class="shell"><nav><div class="brand">${LOGO}<span>Net Topo</span><button class="ib" id="sd" aria-label="Thu gọn hoặc mở thanh bên" title="Thu gọn hoặc mở thanh bên">${ico('side')}</button></div>
-    <div class="pj"><select aria-label="Hệ thống mạng">${S.projs.map(p => `<option value="${p.id}" ${p.id === S.pid ? 'selected' : ''}>${E(p.name)}</option>`).join('')}${adm() ? '<option value="new">Thêm hệ thống mạng…</option>' : ''}</select></div>
+    <div class="pj"><select aria-label="Hệ thống mạng">${S.projs.length ? '' : '<option value="" selected disabled>Chưa có hệ thống</option>'}${S.projs.map(p => `<option value="${p.id}" ${p.id === S.pid ? 'selected' : ''}>${E(p.name)}</option>`).join('')}${adm() ? '<option value="new">Thêm hệ thống mạng…</option>' : ''}</select></div>
     <div class="mn">${TABS.map(([k, n]) => `<a href="#" data-t="${k}" title="${n}">${ico(k)}<span>${n}</span></a>`).join('')}</div><div class="pgs" hidden></div>
     <div class="me"><div class="av" style="flex:none">${E(S.me.name[0].toUpperCase())}</div><div><b>${E(S.me.name)}</b><small>${ROLE[S.me.role]}</small></div><button class="ib" id="pw" aria-label="Đổi mật khẩu" title="Đổi mật khẩu">${ico('key')}</button><button class="ib" id="out" aria-label="Đăng xuất" title="Đăng xuất">${ico('out')}</button></div></nav><main></main>${hdl('nonav')}</div>`;
     $('#sd').onclick = () => { const m = document.body.classList.toggle('min'); try { localStorage.ntm = m ? '1' : ''; } catch { } S.fit?.(); };
     $('nav select').onchange = guard(async e => {
-      if (e.target.value === 'new') { e.target.value = S.pid; const n = await ask('Thêm hệ thống mạng', 'Mỗi hệ thống có log, icon và lịch sử riêng.', [['1', 'Thêm']], 'Ví dụ: DC Hòa Lạc'); if (!n) return; const q = await api('/api/projects', { json: { name: n } }); S.projs = await api('/api/projects'); location.hash = `p=${q.id}&t=update`; }
+      if (e.target.value === 'new') { e.target.value = S.pid || ''; return addProj(); }
       else location.hash = `p=${e.target.value}&t=${new URLSearchParams(location.hash.slice(1)).get('t') || 'topo'}`;
     });
     $$('.mn a').forEach(a => a.onclick = e => { e.preventDefault(); location.hash = new URLSearchParams({ p: S.pid, t: a.dataset.t }); });
@@ -127,7 +128,7 @@ async function route() {
   try { localStorage.ntp = S.pid; } catch { }
   S.v = +h.get('v') || 0; S.fit = null; const pr = S.projs.find(p => p.id === S.pid); shell(t);
   let M = $('main');
-  if (!S.pid) { M.innerHTML = `<div class="empty">${ico('topo')}<h2>Chưa có hệ thống mạng</h2><p>Mở danh sách ở góc trên bên trái và chọn "Thêm hệ thống mạng".</p></div>`; return; }
+  if (!S.pid) { M.innerHTML = `<div class="empty">${ico('topo')}<h2>Chưa có hệ thống mạng</h2><p>${adm() ? 'Tạo hệ thống đầu tiên rồi nạp log của thiết bị.' : 'Nhờ quản trị viên tạo hệ thống mạng.'}</p>${adm() ? '<button class="btn p" id="addp">Thêm hệ thống mạng</button>' : ''}</div>`; if (adm()) M.querySelector('#addp').onclick = guard(addProj); return; }
   try { await ({ topo: vTopo, flow: vFlow, inv: vInv, update: vUpdate, src: vSrc, hist: vHist, check: vCheck, set: vSet }[t] || vTopo)(M, h, () => q !== S.seq); if (t !== 'topo') M.scrollTop = 0; } catch (e) {
     if (q !== S.seq || !$('main')) return; $('.pgs').innerHTML = '';
     M.innerHTML = `<div class="empty">${ico('topo')}<h2>${E(pr?.name)}</h2><p>${E(e.message)}</p>${can() ? '<button class="btn p">Nạp log</button>' : ''}</div>`; const b = $('.btn', M); if (b) b.onclick = () => location.hash = new URLSearchParams({ p: S.pid, t: 'update' });

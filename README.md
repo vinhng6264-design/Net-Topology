@@ -9,7 +9,7 @@ Kho đã kèm mọi thư viện cần thiết nên cài được trên máy khô
 
 ## Cài đặt
 
-Cần máy Linux x86_64 đã có Docker và lệnh `docker compose`.
+Cần máy Linux x86_64 đã có Docker và lệnh `docker compose`. Không cần cài database riêng.
 
 **1. Lấy mã nguồn.** Máy có Internet:
 
@@ -89,7 +89,7 @@ Tab **Flow traffic** vẽ đường đi qua các node hoặc IP được nhập,
 | Khởi động lại | `docker compose restart` |
 | Đổi cổng | Ghi `NETTOPO_PORT=8080` vào file `.env`, rồi `docker compose up -d` |
 
-**Backup.** Toàn bộ dữ liệu nằm trong thư mục `data`:
+**Backup.** Dừng dịch vụ rồi chép cả thư mục `data`, không chép riêng `app.db` khi đang chạy:
 
 ```bash
 docker compose stop
@@ -105,6 +105,21 @@ docker compose start
 docker compose exec -u nettopo net-topo python -c "import sqlite3;c=sqlite3.connect('/data/app.db');c.execute('delete from users');c.execute('delete from sessions');c.commit()"
 docker compose restart
 ```
+
+## Database
+
+Công cụ dùng SQLite, có sẵn trong image, không cần máy chủ database. File `data/app.db` được tự tạo ở lần chạy đầu tiên.
+
+Thư mục `data` nằm cạnh `docker-compose.yml` (trong container là `/data`), nên xóa container hay nâng cấp không làm mất dữ liệu:
+
+| File | Nội dung |
+|---|---|
+| `app.db` | Tài khoản, hệ thống mạng, cấu hình thiết bị, phiên bản sơ đồ, lịch sử, flow, cài đặt |
+| `app.db-wal`, `app.db-shm` | File phụ của SQLite khi đang chạy, không được xóa |
+| `icons/` | Bộ icon riêng của từng hệ thống |
+| `inbox/` | Nơi chép log vào để công cụ tự đọc |
+| `secret.key` | Khóa giải mã mật khẩu FTP; mất file này phải nhập lại mật khẩu FTP |
+| `setup_code` | Mã thiết lập, chỉ có khi chưa tạo tài khoản |
 
 ## Bảo mật
 
